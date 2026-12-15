@@ -1,0 +1,19 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Pytest cache
+.pytest_cache/
+
+# Local database
+store.db
+
+# Temporary Code Runner files
+tempCodeRunnerFile.py
+
+# Virtual environments
+.venv/
+venv/
+
+# Personal scratch file
+tt.py

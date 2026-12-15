@@ -1,0 +1,2 @@
+from scripts.create_tables import create_tables_func
+from scripts.migration_runner import run_migrations
