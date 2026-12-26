@@ -3,6 +3,7 @@
 import sqlite3
 import re
 
+from core.transaction import transaction
 from core.database import Database
 from managers.categories_manager import CategoriesManager
 from managers.products_manager import ProductsManager
@@ -20,6 +21,7 @@ class CategoryService:
         self.categories_manager = CategoriesManager(db_path)
         self.products_manager = ProductsManager(db_path)
 
+
     def find_categories(self, name=UNSET, category_id=UNSET):
         return self.categories_manager.find_categories(
             name=name,
@@ -35,6 +37,7 @@ class CategoryService:
 
         return bool(re.fullmatch(pattern, name))
 
+    
     def add_category(self, name):
         if not self._is_valid_category_name(name):
             return CategoryStatus.INVALID_NAME, None
@@ -52,22 +55,6 @@ class CategoryService:
 
         return CategoryStatus.CREATED, category_id
         
-    def validate_categories(self, old_category_id, new_category_id=None):
-        if new_category_id is not None:
-            if old_category_id == new_category_id:
-                return CategoryStatus.INVALID_TARGET
-
-            if not self.categories_manager.find_categories(
-                category_id=new_category_id
-            ):
-                return CategoryStatus.NOT_FOUND
-
-        if not self.categories_manager.find_categories(
-            category_id=old_category_id
-        ):
-            return CategoryStatus.NOT_FOUND
-
-        return True
     
     def delete_category_products(self, category_id):
         if not self.categories_manager.find_categories(
@@ -90,13 +77,26 @@ class CategoryService:
             return CategoryStatus.PRODUCTS_DELETED
 
         return CategoryStatus.DELETE_FAILED
+    
+    def _validate_category_transfer(self, old_category_id, new_category_id=None):
+        if new_category_id is not None:
+            if old_category_id == new_category_id:
+                return CategoryStatus.INVALID_TARGET
+
+            if self.categories_manager.find_by_id(new_category_id) is None:
+                return CategoryStatus.NOT_FOUND
+
+        if self.categories_manager.find_by_id(old_category_id) is None:
+            return CategoryStatus.NOT_FOUND
+
+        return True
 
     def change_products_category(
     self,
     old_category_id,
     new_category_id=None,):
                 
-        validation = self.validate_categories(
+        validation = self._validate_category_transfer(
             old_category_id,
             new_category_id,
         )
@@ -171,7 +171,7 @@ class CategoryService:
 
             return status
 
-        # just deleting the products
+        # just deleting the products not category
         elif action == CategoryDeleteAction.DELETE_CATEGORY_AND_PRODUCTS:
             status = self.delete_category_products(old_category_id)
 
@@ -232,23 +232,21 @@ class CategoryService:
         if not isinstance(action, CategoryDeleteAction):
             raise ValueError("Invalid category deletion action.")
 
-        old_categories_db = self.categories_manager.db
-        old_products_db = self.products_manager.db
-
         try:
-            with Database(self.categories_manager.db_path) as db:
-                db.begin("IMMEDIATE")
-
-                self.categories_manager.db = db
-                self.products_manager.db = db
-
+            with transaction(
+                self.categories_manager,
+                self.products_manager,
+            ):
                 status, _, products = self._validate_category_snapshot(
                     category_id,
                     expected_category_name,
                     expected_product_ids,
                 )
 
-                if status in (CategoryStatus.NOT_FOUND, CategoryStatus.DATA_CHANGED):
+                if status in (
+                    CategoryStatus.NOT_FOUND,
+                    CategoryStatus.DATA_CHANGED,
+                ):
                     return status
 
                 if products:
@@ -265,7 +263,9 @@ class CategoryService:
                     ):
                         return status
 
-                deleted_count = self.categories_manager.delete_by_id(category_id)
+                deleted_count = self.categories_manager.delete_by_id(
+                    category_id
+                )
 
                 if deleted_count != 1:
                     raise CategoryOperationError
@@ -275,7 +275,95 @@ class CategoryService:
         except CategoryOperationError:
             return CategoryStatus.DELETE_FAILED
 
-        finally:
-            self.categories_manager.db = old_categories_db
-            self.products_manager.db = old_products_db
+        except sqlite3.Error:
+            return CategoryStatus.DELETE_FAILED
 
+    def _validate_category_name_change(
+        self,
+        category_id,
+        current_name,
+        new_name,
+    ):
+        if current_name == new_name:
+            return CategoryStatus.VALUE_ALREADY_SET
+
+        existing_categories = self.find_categories(name=new_name)
+
+        if any(
+            category["id"] != category_id
+            for category in existing_categories
+        ):
+            return CategoryStatus.EXISTS
+
+        return None
+
+    def _validate_category_state(
+        self,
+        category_id,
+        expected_category_name,
+    ):
+        categories = self.find_categories(category_id=category_id)
+
+        if not categories:
+            return CategoryStatus.NOT_FOUND
+
+        current_name = categories[0]["name"]
+
+        if current_name != expected_category_name:
+            return CategoryStatus.DATA_CHANGED
+
+        return current_name
+     
+
+    def edit_category(
+        self,
+        category_id,
+        expected_category_name,
+        new_name,
+    ):
+        if not self._is_valid_category_name(new_name):
+            return CategoryStatus.INVALID_NAME
+
+        try:
+            with transaction(self.categories_manager):
+                current_name = self._validate_category_state(
+                    category_id,
+                    expected_category_name,
+                )
+
+                if current_name in (
+                    CategoryStatus.NOT_FOUND,
+                    CategoryStatus.DATA_CHANGED,
+                ):
+                    return current_name
+
+                status = self._validate_category_name_change(
+                    category_id,
+                    current_name,
+                    new_name,
+                )
+
+                if status is not None:
+                    return status
+
+                updated_count = self.categories_manager.update_category_name(
+                    category_id,
+                    new_name,
+                )
+
+                if updated_count != 1:
+                    raise CategoryOperationError
+
+                return CategoryStatus.UPDATED
+
+        except CategoryOperationError:
+            return CategoryStatus.CATEGORY_UPDATE_FAILED
+
+        except sqlite3.IntegrityError as error:
+            if "idx_categories_name_casefold" in str(error):
+                return CategoryStatus.EXISTS
+
+            return CategoryStatus.CATEGORY_UPDATE_FAILED
+
+        except sqlite3.Error:
+            return CategoryStatus.CATEGORY_UPDATE_FAILED

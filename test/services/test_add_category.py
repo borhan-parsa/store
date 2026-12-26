@@ -9,24 +9,24 @@ from services.category_service import CategoryService
 from constants.category_status import CategoryStatus
 
 @pytest.mark.parametrize("name", ["Food@123", "", "   "])
-def test_add_category_with_invalid_name(category_service, test_db, name):
+def test_add_category_with_invalid_name(category_service, project_test_db, name):
     status, category_id = category_service.add_category(name)
 
     assert status == CategoryStatus.INVALID_NAME
     assert category_id is None
 
-    categories = get_all_categories(test_db)
+    categories = get_all_categories(project_test_db)
     assert categories == []
 
-def test_add_category_when_name_already_exists(category_service, test_db):
-    create_category_with_products(test_db, "Food", [])
+def test_add_category_when_name_already_exists(category_service, project_test_db):
+    create_category_with_products(project_test_db, "Food", [])
 
     status, category_id = category_service.add_category("Food")
 
     assert status == CategoryStatus.EXISTS
     assert category_id is None
 
-    categories = get_all_categories(test_db)
+    categories = get_all_categories(project_test_db)
     assert len(categories) == 1
     assert categories[0]["name"] == "Food"
 
@@ -48,13 +48,13 @@ def test_add_category_when_unique_constraint_is_violated(category_service):
     category_service.categories_manager.find_categories.assert_called_once_with(name="Food")
     category_service.categories_manager.add_category.assert_called_once_with("Food")
 
-def test_add_category_successfully(category_service, test_db):
+def test_add_category_successfully(category_service, project_test_db):
     status, category_id = category_service.add_category("Food")
 
     assert status == CategoryStatus.CREATED
     assert category_id is not None
 
-    categories = get_all_categories(test_db)
+    categories = get_all_categories(project_test_db)
 
     assert len(categories) == 1
     assert categories[0]["id"] == category_id

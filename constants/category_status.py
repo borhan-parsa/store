@@ -24,5 +24,6 @@ class CategoryStatus(Enum):
     NO_PRODUCTS = "No products found in this category."
     PRODUCTS_UPDATED = "Products updated successfully."
     UPDATE_FAILED = "Failed to update products."
-
-    
+    VALUE_ALREADY_SET = "Category name is already set."
+    UPDATED = "Category updated successfully."
+    CATEGORY_UPDATE_FAILED = "Failed to update category."

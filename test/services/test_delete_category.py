@@ -11,9 +11,9 @@ from constants.category_status import CategoryStatus
 from constants.category_delete_action import CategoryDeleteAction
 from test.helpers.category_helpers import create_category_with_products, create_default_category_with_products, get_category_and_products, assert_category_product_membership, get_category_by_name
 
-def test_delete_empty_category(category_service, test_db):
+def test_delete_empty_category(category_service, project_test_db):
     category_id, category_name, product_ids = create_category_with_products(
-        test_db,
+        project_test_db,
         "Food",
         [],
     )
@@ -28,9 +28,9 @@ def test_delete_empty_category(category_service, test_db):
     assert status == CategoryStatus.DELETED
 
 
-def test_delete_category_with_products(category_service, test_db):
+def test_delete_category_with_products(category_service, project_test_db):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     status = category_service.delete_category(
@@ -43,7 +43,7 @@ def test_delete_category_with_products(category_service, test_db):
     assert status == CategoryStatus.DELETED
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
     )
 
@@ -51,9 +51,9 @@ def test_delete_category_with_products(category_service, test_db):
     assert remaining_category is None
 
 
-def test_delete_category_set_null(category_service, test_db):
+def test_delete_category_set_null(category_service, project_test_db):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     status = category_service.delete_category(
@@ -66,7 +66,7 @@ def test_delete_category_set_null(category_service, test_db):
     assert status == CategoryStatus.DELETED
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
@@ -76,13 +76,13 @@ def test_delete_category_set_null(category_service, test_db):
     assert remaining_category is None
 
 
-def test_delete_category_move_to_existing(category_service, test_db):
+def test_delete_category_move_to_existing(category_service, project_test_db):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     target_category_id, _, _ = create_category_with_products(
-        test_db,
+        project_test_db,
         "Fruits",
         [],
     )
@@ -98,7 +98,7 @@ def test_delete_category_move_to_existing(category_service, test_db):
     assert status == CategoryStatus.DELETED
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
@@ -111,9 +111,9 @@ def test_delete_category_move_to_existing(category_service, test_db):
     assert remaining_category is None
 
 
-def test_delete_category_move_to_new(category_service, test_db):
+def test_delete_category_move_to_new(category_service, project_test_db):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     status = category_service.delete_category(
@@ -127,12 +127,12 @@ def test_delete_category_move_to_new(category_service, test_db):
     assert status == CategoryStatus.DELETED
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
 
-    new_category = get_category_by_name(test_db, "Fruits")
+    new_category = get_category_by_name(project_test_db, "Fruits")
 
     assert len(remaining_products) == 2
     assert new_category is not None
@@ -154,12 +154,12 @@ def test_delete_nonexistent_category(category_service):
     assert status == CategoryStatus.NOT_FOUND
 
 
-def test_delete_category_when_products_changed(category_service, test_db):
+def test_delete_category_when_products_changed(category_service, project_test_db):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
-    with Database(test_db) as db:
+    with Database(project_test_db) as db:
         db.run_query(
             """
             INSERT INTO products (
@@ -180,7 +180,7 @@ def test_delete_category_when_products_changed(category_service, test_db):
     assert status == CategoryStatus.DATA_CHANGED
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
     )
 
@@ -192,9 +192,9 @@ def test_delete_category_when_products_changed(category_service, test_db):
     )
 
 
-def test_delete_category_with_invalid_action(category_service, test_db):
+def test_delete_category_with_invalid_action(category_service, project_test_db):
     category_id, category_name, product_ids = create_category_with_products(
-        test_db,
+        project_test_db,
         "Food",
         [],
     )
@@ -217,12 +217,12 @@ def test_delete_category_with_invalid_action(category_service, test_db):
 )
 def test_delete_category_move_to_invalid_target(
     category_service,
-    test_db,
+    project_test_db,
     new_category_id,
     expected_status,
 ):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     if new_category_id == "same_category":
@@ -239,7 +239,7 @@ def test_delete_category_move_to_invalid_target(
     assert status == expected_status
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
@@ -252,13 +252,13 @@ def test_delete_category_move_to_invalid_target(
     )
 
 
-def test_delete_category_move_to_duplicate_new_category(category_service, test_db):
+def test_delete_category_move_to_duplicate_new_category(category_service, project_test_db):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     existing_category_id, new_category_name, _ = create_category_with_products(
-        test_db,
+        project_test_db,
         "Fruits",
         [],
     )
@@ -274,12 +274,12 @@ def test_delete_category_move_to_duplicate_new_category(category_service, test_d
     assert status == CategoryStatus.EXISTS
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
 
-    with Database(test_db) as db:
+    with Database(project_test_db) as db:
         cursor = db.run_query(
             "SELECT id FROM categories WHERE id IN (?, ?)",
             (category_id, existing_category_id),
@@ -297,11 +297,11 @@ def test_delete_category_move_to_duplicate_new_category(category_service, test_d
 
 def test_delete_category_move_to_new_rolls_back_on_update_failure(
     category_service,
-    test_db,
+    project_test_db,
     monkeypatch,
 ):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     new_category_name = "Fruits"
@@ -326,12 +326,12 @@ def test_delete_category_move_to_new_rolls_back_on_update_failure(
     assert status == CategoryStatus.DELETE_FAILED
 
     old_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
 
-    new_category = get_category_by_name(test_db, new_category_name)
+    new_category = get_category_by_name(project_test_db, new_category_name)
 
     assert_category_product_membership(
         old_category,
@@ -344,11 +344,11 @@ def test_delete_category_move_to_new_rolls_back_on_update_failure(
 
 def test_delete_category_rolls_back_if_category_deletion_fails(
     category_service,
-    test_db,
+    project_test_db,
     monkeypatch,
 ):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     def fail_category_deletion(*args, **kwargs):
@@ -370,7 +370,7 @@ def test_delete_category_rolls_back_if_category_deletion_fails(
     assert status == CategoryStatus.DELETE_FAILED
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
@@ -384,13 +384,13 @@ def test_delete_category_rolls_back_if_category_deletion_fails(
 
 def test_delete_category_when_product_membership_changed(
     category_service,
-    test_db,
+    project_test_db,
 ):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
-    with Database(test_db) as db:
+    with Database(project_test_db) as db:
         db.run_query(
             "UPDATE products SET category_id = NULL WHERE id = ?",
             (product_ids[0],),
@@ -416,12 +416,12 @@ def test_delete_category_when_product_membership_changed(
     assert status == CategoryStatus.DATA_CHANGED
 
     remaining_category, current_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
     )
 
     _, original_products = get_category_and_products(
-        test_db,
+        project_test_db,
         product_ids=product_ids,
     )
 
@@ -439,11 +439,11 @@ def test_delete_category_when_product_membership_changed(
 
 def test_delete_category_rolls_back_on_database_error(
     category_service,
-    test_db,
+    project_test_db,
     monkeypatch,
 ):
     category_id, category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
     def raise_database_error(*args, **kwargs):
@@ -464,7 +464,7 @@ def test_delete_category_rolls_back_on_database_error(
         )
 
     remaining_category, remaining_products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
         product_ids=product_ids,
     )
@@ -476,12 +476,12 @@ def test_delete_category_rolls_back_on_database_error(
         expected_product_count=2,
     )
 
-def test_delete_category_when_name_changed(category_service, test_db):
+def test_delete_category_when_name_changed(category_service, project_test_db):
     category_id, expected_category_name, product_ids = (
-        create_default_category_with_products(test_db)
+        create_default_category_with_products(project_test_db)
     )
 
-    with Database(test_db) as db:
+    with Database(project_test_db) as db:
         db.run_query(
             "UPDATE categories SET name = ? WHERE id = ?",
             ("Groceries", category_id),
@@ -497,16 +497,16 @@ def test_delete_category_when_name_changed(category_service, test_db):
     assert status == CategoryStatus.DATA_CHANGED
 
     category, products = get_category_and_products(
-        test_db,
+        project_test_db,
         category_id=category_id,
     )
 
     assert category["name"] == "Groceries"
     assert len(products) == 2
 
-def test_delete_empty_category_without_action(category_service, test_db):
+def test_delete_empty_category_without_action(category_service, project_test_db):
     category_id, category_name, product_ids = create_category_with_products(
-        test_db,
+        project_test_db,
         "Food",
         [],
     )
